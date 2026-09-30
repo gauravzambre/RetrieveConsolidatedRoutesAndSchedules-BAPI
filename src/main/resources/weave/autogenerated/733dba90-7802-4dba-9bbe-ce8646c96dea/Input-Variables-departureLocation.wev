@@ -1,0 +1,4 @@
+%dw 2.0
+
+type auto_733dba90_7802_4dba_9bbe_ce8646c96dea_Input_Variables_departureLocation = Any
+

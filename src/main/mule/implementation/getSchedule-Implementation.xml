@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+<sub-flow name="getSchedules-TravelOnTipCall-SubFlow" doc:id="733dba90-7802-4dba-9bbe-ce8646c96dea" >
+		<set-variable variableName="resourcePath" value="#['/api/' ++&#10;        (vars.transportType default 'Bus') ++&#10;        (p('http.requester.travelOnTip.schedulesPath') default '')]" />
+		<ee:cache doc:name="Cache" doc:id="e2226985-b677-43ab-a45c-4533d1a2ddb0" cachingStrategy-ref="Global_Caching_Strategy">
+					<http:request method="GET" config-ref="HTTP_Request_configuration_for_travelOnTip" path="#[vars.resourcePath]">
+
+        <http:headers><![CDATA[#[output application/java
+---
+{
+    "transactionId": vars.transactionId
+}]]]>
+        </http:headers>
+
+    </http:request>
+			<ee:transform doc:name="Transform Message" doc:id="e01a6532-341a-4bee-8dd7-796da0be2801">
+					<ee:message>
+						<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+
+var LocationMapping = readUrl(
+    "classpath://json/LocationCodeMapping.json",
+    "application/json"
+)
+
+---
+payload map (value, index) -> {
+    companyName: "TravelOnTip",
+    availableSeats: value.availableSeats,
+    departureDateTime: value.departureDateTime,
+
+    travelRoute: {
+        destinationLocation: {
+            locationDesc: (
+                LocationMapping
+                    filter ($.locationCode == value.travelRoute.destinationLocation.locationCode)
+            )[0].locationDesc default "Unknown Location"
+        },
+
+        originLocation: {
+            locationDesc: (
+                LocationMapping
+                    filter ($.locationCode == value.travelRoute.originLocation.locationCode)
+            )[0].locationDesc default "Unknown Location"
+        }
+    }
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+					<logger level="INFO" doc:name="Logger" doc:id="7abd2ffc-6c55-41ef-88c7-b8a8bf7ef135" message="Logger Inside Cache" />
+				</ee:cache>
+	</sub-flow>
+	<sub-flow name="getSchedules-FastGoCall-SubFlow" doc:id="aef57b85-367e-43ff-8681-85ee6707ac51" >
+		<set-variable variableName="resourcePath" value="#['/api/' ++&#10;            (vars.transportType default 'Bus') ++&#10;            (p('http.requester.fastGo.schedulesPath') default '')]" />
+		<ee:cache doc:name="Cache" doc:id="aac0a3a1-09ec-434a-9127-dcb274d636bc" cachingStrategy-ref="Global_Caching_Strategy">
+					<http:request method="GET" config-ref="HTTP_Request_configuration_for_fastGo" path="#[vars.resourcePath]">
+
+        <http:headers><![CDATA[#[output application/java
+---
+{
+    "transactionId": vars.transactionId
+}]]]>
+        </http:headers>
+
+    </http:request>
+					<ee:transform doc:name="Transform Message" doc:id="a13342ab-68ba-47a4-9713-7409ac60de75">
+					<ee:message>
+						<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+
+var LocationMapping = readUrl(
+    "classpath://json/LocationCodeMapping.json",
+    "application/json"
+)
+
+---
+payload map (value, index) -> {
+    companyName: "FastGo",
+    availableSeats: value.availableSeats,
+    departureDateTime: value.departureDateTime,
+
+    travelRoute: {
+        destinationLocation: {
+            locationDesc: (
+                LocationMapping
+                    filter ($.locationCode == value.toLocation)
+            )[0].locationDesc default "Unknown Location"
+        },
+
+        originLocation: {
+            locationDesc: (
+                LocationMapping
+                    filter ($.locationCode == value.fromLocation)
+            )[0].locationDesc default "Unknown Location"
+        }
+    }
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+					<logger level="INFO" doc:name="Logger" doc:id="30b53517-6084-42ac-9f40-ca80e7f64254" message="Logger Inside Cache" />
+				</ee:cache>
+	</sub-flow>
+	<sub-flow name="getSchedules-CallFastGo" doc:id="e139c827-3e16-4503-9c04-3acdaf8a9a85" >
+		<set-variable value="Schedules" doc:name="Set Variable" doc:id="b44670c8-706b-4c37-8cea-832c4cac07b6" variableName="resource" />
+		<choice doc:name="Choice" doc:id="2aaf6e93-a918-46dd-a1fc-e1df41f1b1ef">
+			<when expression='#[vars.transportCompany == "TravelOnTip"]'>
+				<flow-ref doc:name="Flow Reference" doc:id="419b1c9d-3db3-4780-a42f-405f7efbf18e" name="getSchedules-TravelOnTipCall-SubFlow" />
+
+
+
+</when>
+			<when expression='#[vars.transportCompany == "FastGo"]' >
+				<flow-ref doc:name="Flow Reference" doc:id="9a01c1e8-d4c2-4d75-b261-6905163590ca" name="getSchedules-FastGoCall-SubFlow" />
+				<logger level="INFO" doc:name="Logger" doc:id="6396c161-89ac-4cc9-9756-d5c9de6558ae" />
+			
+</when>
+			<otherwise >
+				<scatter-gather doc:name="Scatter-Gather" doc:id="2a9ae51b-8426-4787-921d-8ad77f85d042" >
+					<route >
+						<set-variable value='#[vars.transportCompany == "FastGo"]' doc:name="Set Variable1" doc:id="a198037d-b7b3-436f-8b75-79e6b95abe2f" variableName="transportCompany" />
+						<flow-ref doc:name="Flow Reference" doc:id="94fe71d2-882b-4a6f-abf5-685d0d9acd50" name="getSchedules-FastGoCall-SubFlow" />
+					
+</route>
+					<route >
+						<set-variable value='#[vars.transportCompany == "TravelOnTip"]' doc:name="Set Variable" doc:id="96784551-4507-4b55-8ccf-5c75d492be22" variableName="transportCompany" />
+						<flow-ref doc:name="Flow Reference" doc:id="a18c2929-5304-487f-830a-031df095e8df" name="getSchedules-TravelOnTipCall-SubFlow" />
+					
+</route>
+				
+</scatter-gather>
+				<ee:transform doc:name="Transform Message" doc:id="4f4cc075-05ed-4a63-b028-55bc0ee32b23" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+    "FastGo": payload.'0'.payload default [],
+    "TravelOnTip": payload.'1'.payload default []
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</otherwise>
+		</choice>
+	</sub-flow>
+
+</mule>

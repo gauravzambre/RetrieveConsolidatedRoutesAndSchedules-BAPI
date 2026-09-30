@@ -1,0 +1,4 @@
+%dw 2.0
+
+type auto_e139c827_3e16_4503_9c04_3acdaf8a9a85_Input_Variables_transactionId = Any
+

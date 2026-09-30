@@ -1,0 +1,4 @@
+%dw 2.0
+
+type auto_e139c827_3e16_4503_9c04_3acdaf8a9a85_Output_Payload = Array<{  availableSeats: Number,   companyName: String,   departureDateTime: String,   travelRoute: {    destinationLocation: {      locationDesc: String,       _?: Any    },     originLocation: {      locationDesc: String,       _?: Any    },     _?: Any  },   _?: Any}>
+

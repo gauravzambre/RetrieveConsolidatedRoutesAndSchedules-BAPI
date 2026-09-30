@@ -1,0 +1,4 @@
+%dw 2.0
+
+type auto_aef57b85_367e_43ff_8681_85ee6707ac51_Input_Variables_transportType = Any
+
